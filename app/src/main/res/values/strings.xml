@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">TermuxDock</string>
+    <string name="nav_dashboard">Overview</string>
+    <string name="nav_configure">Setup</string>
+    <string name="nav_scripts">Scripts</string>
+    <string name="nav_webui">Web UI</string>
+    <string name="nav_cleanup">Cleanup</string>
+    <string name="hero_badge">ANDROID 7+ • NO ROOT • ARM64</string>
+    <string name="hero_title">Rootless Docker AI Gateway</string>
+    <string name="hero_subtitle">Orchestrate ARM64 containers in Termux with SAF persistent storage, Termux:Boot auto-start, health watchdog &amp; local Web UI.</string>
+    <string name="action_run_health_check">Probe Health</string>
+    <string name="action_export_saf">Export Suite to SAF</string>
+    <string name="action_pick_saf_folder">Select Android Storage Folder (SAF)</string>
+    <string name="action_copy_script">Copy</string>
+    <string name="action_share_script">Share</string>
+    <string name="action_launch_termux">Run in Termux</string>
+    <string name="action_open_browser">Open in Browser</string>
+    <string name="cd_hero_illustration">ARM64 container gateway architectural illustration</string>
+    <string name="cd_copy_command">Copy command to clipboard</string>
+    <string name="cd_refresh_status">Refresh device and Termux status</string>
+</resources>
