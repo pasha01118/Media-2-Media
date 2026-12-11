@@ -3,7 +3,8 @@
     <string name="nav_dashboard">Overview</string>
     <string name="nav_configure">Setup</string>
     <string name="nav_scripts">Scripts</string>
-    <string name="nav_webui">Web UI</string>
+    <string name="nav_webui">Gateway</string>
+    <string name="nav_settings">Settings</string>
     <string name="nav_cleanup">Cleanup</string>
     <string name="hero_badge">ANDROID 7+ • NO ROOT • ARM64</string>
     <string name="hero_title">Rootless Docker AI Gateway</string>

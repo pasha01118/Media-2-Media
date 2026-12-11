@@ -83,6 +83,106 @@ object GatewayPresets {
     )
 }
 
+enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+data class CacheStats(
+    val webViewCacheBytes: Long = 0L,
+    val sharedImagesBytes: Long = 0L,
+    val totalCacheBytes: Long = 0L
+) {
+    fun formatSize(bytes: Long): String {
+        return when {
+            bytes < 1024L -> "$bytes B"
+            bytes < 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+            else -> String.format(java.util.Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+}
+
+data class UrlValidationResult(
+    val isValid: Boolean,
+    val isLocalLoopback: Boolean,
+    val isHttps: Boolean,
+    val normalizedUrl: String,
+    val statusLabel: String,
+    val message: String
+)
+
+object ServerUrlValidator {
+    private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
+
+    fun validate(rawInput: String): UrlValidationResult {
+        val trimmed = rawInput.trim().trimEnd('/')
+        if (trimmed.isEmpty()) {
+            return UrlValidationResult(
+                isValid = false,
+                isLocalLoopback = false,
+                isHttps = false,
+                normalizedUrl = "",
+                statusLabel = "INVALID",
+                message = "Enter a local (http://localhost:3000) or remote (https://...) server URL."
+            )
+        }
+        val parsed = runCatching { java.net.URI(trimmed) }.getOrNull()
+        val scheme = parsed?.scheme?.lowercase().orEmpty()
+        val host = parsed?.host?.lowercase().orEmpty()
+
+        if (parsed == null || host.isBlank() || (scheme != "http" && scheme != "https")) {
+            return UrlValidationResult(
+                isValid = false,
+                isLocalLoopback = false,
+                isHttps = false,
+                normalizedUrl = trimmed,
+                statusLabel = "INVALID URL",
+                message = "URL must start with http:// (localhost) or https:// (remote)."
+            )
+        }
+
+        val isLocal = host in LOCAL_HOSTS
+        val isHttps = scheme == "https"
+
+        if (scheme == "http" && !isLocal) {
+            return UrlValidationResult(
+                isValid = false,
+                isLocalLoopback = false,
+                isHttps = false,
+                normalizedUrl = trimmed,
+                statusLabel = "HTTPS REQUIRED",
+                message = "Android 9+ network security restricts cleartext HTTP to localhost, 127.0.0.1, and 10.0.2.2. Use https:// for remote servers."
+            )
+        }
+
+        return UrlValidationResult(
+            isValid = true,
+            isLocalLoopback = isLocal,
+            isHttps = isHttps,
+            normalizedUrl = trimmed,
+            statusLabel = if (isLocal) "LOCAL LOOPBACK" else "REMOTE HTTPS",
+            message = if (isLocal) {
+                "Local cleartext HTTP permitted by Android 9+ network security config."
+            } else {
+                "Encrypted HTTPS remote gateway connection."
+            }
+        )
+    }
+
+    fun isOriginAllowedForBridge(url: String?, configuredServerUrl: String): Boolean {
+        if (url.isNullOrBlank()) return false
+        if (url.startsWith("file:///android_asset/offline_pwa/")) return true
+        val target = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        val host = target.host?.lowercase().orEmpty()
+        if (host in LOCAL_HOSTS && (target.scheme == "http" || target.scheme == "https")) return true
+        val configured = runCatching { java.net.URI(configuredServerUrl) }.getOrNull() ?: return false
+        return target.scheme.equals(configured.scheme, ignoreCase = true) &&
+            host == configured.host?.lowercase() &&
+            target.port == configured.port
+    }
+}
+
 /**
  * Persistent user configuration stored in Jetpack DataStore Preferences.
  */
@@ -92,7 +192,8 @@ data class GatewayConfig(
     val imageName: String = "ghcr.io/berriai/litellm:main-latest",
     val containerName: String = "ai-gateway-arm64",
     val targetPlatform: String = "linux/arm64",
-    val gatewayPort: Int = 4000,
+    val gatewayServerUrl: String = "http://localhost:3000",
+    val gatewayPort: Int = 3000,
     val webUiPort: Int = 8088,
     val healthEndpointPath: String = "/health/liveliness",
     val healthIntervalSec: Int = 30,
@@ -108,11 +209,16 @@ data class GatewayConfig(
     val enableWakeLock: Boolean = true,
     val enableTermuxApiNotifications: Boolean = true,
     val enableAndroidNotifications: Boolean = false,
+    val enableGenerationNotifications: Boolean = true,
+    val enableOfflinePwaCache: Boolean = true,
     val autoPollHealthInApp: Boolean = false,
-    val darkTheme: Boolean = true
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
 ) {
+    val darkTheme: Boolean
+        get() = themeMode == AppThemeMode.DARK
+
     val gatewayBaseUrl: String
-        get() = "http://127.0.0.1:$gatewayPort"
+        get() = gatewayServerUrl.trim().trimEnd('/').ifEmpty { "http://localhost:$gatewayPort" }
 
     val gatewayHealthUrl: String
         get() {
@@ -175,6 +281,7 @@ data class HealthCheckResult(
 
 enum class ScriptCategory(val label: String) {
     ALL("All"),
+    TS_LIBRARY("AI Router TS"),
     DOCKER("Rootless Docker"),
     GATEWAY("AI Gateway"),
     BOOT("Termux:Boot"),

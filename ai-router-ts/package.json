@@ -1,0 +1,53 @@
+{
+  "name": "termuxdock-ai-router",
+  "version": "1.0.0",
+  "description": "Zero-dependency ESM TypeScript library for runtime hardware detection, unified multi-provider AI execution (Local WebGPU/WebGL/WASM, Cloud Free, Cloud GPU, Local GPU), smart routing, and localStorage quota tracking.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./hardware": {
+      "types": "./dist/hardware.d.ts",
+      "import": "./dist/hardware.js"
+    },
+    "./quota": {
+      "types": "./dist/quota.d.ts",
+      "import": "./dist/quota.js"
+    },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "import": "./dist/router.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "keywords": [
+    "ai",
+    "webgpu",
+    "webgl",
+    "wasm",
+    "comfyui",
+    "ollama",
+    "gemini",
+    "groq",
+    "openrouter",
+    "replicate",
+    "runpod",
+    "vast",
+    "smart-router",
+    "esm",
+    "zero-dependency"
+  ],
+  "license": "MIT"
+}

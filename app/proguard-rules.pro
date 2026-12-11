@@ -1,21 +1,48 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# ==============================================================================
+# TermuxDock Release ProGuard / R8 Rules
+# ==============================================================================
+# Preserves WebView JavaScript Bridge interfaces, Kotlin Coroutines, OkHttp,
+# Jetpack DataStore, and clean crash stack trace metadata.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# 1. Preserve all @JavascriptInterface methods & bridge class for Android WebView
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.example.webui.GatewayJsBridge {
+    public *;
+}
+-keep @androidx.annotation.Keep class * {
+    *;
+}
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# 2. Preserve Kotlin metadata & Coroutines internals
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# 3. OkHttp / Okio release safety (no optional Conscrypt/BouncyCastle warnings)
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# 4. Jetpack DataStore Preferences
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite {
+    <fields>;
+}
+
+# 5. Strip verbose debug logs in release builds while keeping errors & stack lines
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

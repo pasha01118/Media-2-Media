@@ -153,6 +153,68 @@ class SafStorageManager(private val context: Context) {
         }
     }
 
+    /**
+     * Streams a model file from a validated HTTP(localhost)/HTTPS URL directly into the user's
+     * SAF `models/` directory using DocumentsContract (zero broad storage permissions).
+     */
+    suspend fun downloadModelToSaf(
+        treeUriString: String,
+        downloadUrl: String,
+        rawFileName: String,
+        client: okhttp3.OkHttpClient = okhttp3.OkHttpClient()
+    ): Result<Pair<String, Long>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safeName = rawFileName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .trim('.')
+                .ifEmpty { "model_${System.currentTimeMillis()}.bin" }
+
+            val treeUri = Uri.parse(treeUriString)
+            val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
+            val modelsDir = findOrCreateDirectory(treeUri, rootDocId, rootDocUri, "models")
+
+            val request = okhttp3.Request.Builder().url(downloadUrl).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    error("HTTP ${response.code} downloading model")
+                }
+                val body = response.body ?: error("Empty response body")
+
+                val existing = listChildren(treeUri, modelsDir.first)
+                    .firstOrNull { it.name == safeName && !it.isDirectory }
+                val targetUri = if (existing != null) {
+                    DocumentsContract.buildDocumentUriUsingTree(treeUri, existing.docId)
+                } else {
+                    DocumentsContract.createDocument(
+                        context.contentResolver,
+                        modelsDir.second,
+                        "application/octet-stream",
+                        safeName
+                    ) ?: error("Unable to create SAF model file '$safeName'")
+                }
+
+                var totalBytes = 0L
+                context.contentResolver.openOutputStream(targetUri, "wt")?.use { out ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            out.write(buffer, 0, read)
+                            totalBytes += read
+                        }
+                    }
+                    out.flush()
+                } ?: error("Unable to open SAF output stream for '$safeName'")
+
+                safeName to totalBytes
+            }
+        }
+    }
+
     private data class SafChild(
         val docId: String,
         val name: String,

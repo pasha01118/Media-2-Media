@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppThemeMode
 import com.example.model.GatewayConfig
 import com.example.model.RootlessEngineMode
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,7 @@ class GatewayConfigRepository(private val context: Context) {
         val IMAGE_NAME = stringPreferencesKey("image_name")
         val CONTAINER_NAME = stringPreferencesKey("container_name")
         val TARGET_PLATFORM = stringPreferencesKey("target_platform")
+        val GATEWAY_SERVER_URL = stringPreferencesKey("gateway_server_url")
         val GATEWAY_PORT = intPreferencesKey("gateway_port")
         val WEB_UI_PORT = intPreferencesKey("web_ui_port")
         val HEALTH_ENDPOINT_PATH = stringPreferencesKey("health_endpoint_path")
@@ -41,8 +43,10 @@ class GatewayConfigRepository(private val context: Context) {
         val ENABLE_WAKE_LOCK = booleanPreferencesKey("enable_wake_lock")
         val ENABLE_TERMUX_API_NOTIF = booleanPreferencesKey("enable_termux_api_notif")
         val ENABLE_ANDROID_NOTIF = booleanPreferencesKey("enable_android_notif")
+        val ENABLE_GENERATION_NOTIF = booleanPreferencesKey("enable_generation_notif")
+        val ENABLE_OFFLINE_PWA_CACHE = booleanPreferencesKey("enable_offline_pwa_cache")
         val AUTO_POLL_HEALTH = booleanPreferencesKey("auto_poll_health")
-        val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val configFlow: Flow<GatewayConfig> = context.gatewayDataStore.data.map { prefs ->
@@ -50,13 +54,18 @@ class GatewayConfigRepository(private val context: Context) {
             runCatching { RootlessEngineMode.valueOf(raw) }.getOrNull()
         } ?: RootlessEngineMode.QEMU_ALPINE_DOCKER
 
+        val themeMode = prefs[Keys.THEME_MODE]?.let { raw ->
+            runCatching { AppThemeMode.valueOf(raw) }.getOrNull()
+        } ?: AppThemeMode.SYSTEM
+
         GatewayConfig(
             engineMode = mode,
             presetId = prefs[Keys.PRESET_ID] ?: "litellm",
             imageName = prefs[Keys.IMAGE_NAME] ?: "ghcr.io/berriai/litellm:main-latest",
             containerName = prefs[Keys.CONTAINER_NAME] ?: "ai-gateway-arm64",
             targetPlatform = prefs[Keys.TARGET_PLATFORM] ?: "linux/arm64",
-            gatewayPort = prefs[Keys.GATEWAY_PORT] ?: 4000,
+            gatewayServerUrl = prefs[Keys.GATEWAY_SERVER_URL] ?: "http://localhost:3000",
+            gatewayPort = prefs[Keys.GATEWAY_PORT] ?: 3000,
             webUiPort = prefs[Keys.WEB_UI_PORT] ?: 8088,
             healthEndpointPath = prefs[Keys.HEALTH_ENDPOINT_PATH] ?: "/health/liveliness",
             healthIntervalSec = prefs[Keys.HEALTH_INTERVAL_SEC] ?: 30,
@@ -72,8 +81,10 @@ class GatewayConfigRepository(private val context: Context) {
             enableWakeLock = prefs[Keys.ENABLE_WAKE_LOCK] ?: true,
             enableTermuxApiNotifications = prefs[Keys.ENABLE_TERMUX_API_NOTIF] ?: true,
             enableAndroidNotifications = prefs[Keys.ENABLE_ANDROID_NOTIF] ?: false,
+            enableGenerationNotifications = prefs[Keys.ENABLE_GENERATION_NOTIF] ?: true,
+            enableOfflinePwaCache = prefs[Keys.ENABLE_OFFLINE_PWA_CACHE] ?: true,
             autoPollHealthInApp = prefs[Keys.AUTO_POLL_HEALTH] ?: false,
-            darkTheme = prefs[Keys.DARK_THEME] ?: true
+            themeMode = themeMode
         )
     }
 
@@ -84,6 +95,7 @@ class GatewayConfigRepository(private val context: Context) {
             prefs[Keys.IMAGE_NAME] = config.imageName.trim()
             prefs[Keys.CONTAINER_NAME] = sanitizeContainerName(config.containerName)
             prefs[Keys.TARGET_PLATFORM] = config.targetPlatform.trim()
+            prefs[Keys.GATEWAY_SERVER_URL] = config.gatewayServerUrl.trim().ifEmpty { "http://localhost:3000" }
             prefs[Keys.GATEWAY_PORT] = config.gatewayPort.coerceIn(1024, 65535)
             prefs[Keys.WEB_UI_PORT] = config.webUiPort.coerceIn(1024, 65535)
             prefs[Keys.HEALTH_ENDPOINT_PATH] = config.healthEndpointPath.trim().ifEmpty { "/health" }
@@ -104,8 +116,10 @@ class GatewayConfigRepository(private val context: Context) {
             prefs[Keys.ENABLE_WAKE_LOCK] = config.enableWakeLock
             prefs[Keys.ENABLE_TERMUX_API_NOTIF] = config.enableTermuxApiNotifications
             prefs[Keys.ENABLE_ANDROID_NOTIF] = config.enableAndroidNotifications
+            prefs[Keys.ENABLE_GENERATION_NOTIF] = config.enableGenerationNotifications
+            prefs[Keys.ENABLE_OFFLINE_PWA_CACHE] = config.enableOfflinePwaCache
             prefs[Keys.AUTO_POLL_HEALTH] = config.autoPollHealthInApp
-            prefs[Keys.DARK_THEME] = config.darkTheme
+            prefs[Keys.THEME_MODE] = config.themeMode.name
         }
     }
 

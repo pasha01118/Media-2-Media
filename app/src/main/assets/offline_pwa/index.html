@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>TermuxDock · Offline PWA &amp; Smart AI Router</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <h1>AI Gateway &amp; Smart Router</h1>
+      <span class="badge" id="conn-badge">CACHED PWA</span>
+    </header>
+
+    <section class="card">
+      <h2>Gateway Connection</h2>
+      <p id="status-msg">Running cached PWA shell with zero-dependency TypeScript AI Router &amp; native AndroidBridge.</p>
+      <div class="url-pill" id="target-url">http://localhost:3000</div>
+      <div class="btn-grid">
+        <button class="primary" id="btn-retry">Retry Live Gateway</button>
+        <button id="btn-caps">Inspect Native Bridge</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Runtime Hardware Detection (AI Router TS)</h2>
+      <p>Live detection of WebGPU, WebGL 2/1, CPU cores, deviceMemory, Battery API &amp; Network Information API.</p>
+      <div class="btn-grid">
+        <button class="emerald" id="btn-detect-hw">Detect Hardware</button>
+        <button id="btn-reset-quota">Reset localStorage Quotas</button>
+      </div>
+      <pre id="hw-output">Detecting hardware...</pre>
+    </section>
+
+    <section class="card">
+      <h2>Smart Provider Router (12 Providers · 4 Tiers)</h2>
+      <p>Routes across Local (WebGPU/WebGL/WASM), Local GPU (ComfyUI :8188 / Ollama :11434), Cloud Free (Gemini/Groq/HF/OpenRouter) &amp; Cloud GPU (Replicate/RunPod/Vast).</p>
+      <div class="btn-grid">
+        <select id="sel-task" aria-label="AI Task Type" style="background:#1a2432;color:#f1f5f9;border:1px solid #2b3b50;border-radius:10px;padding:10px;min-height:48px;">
+          <option value="textToImage">Task: textToImage</option>
+          <option value="imageToImage">Task: imageToImage</option>
+          <option value="editImage">Task: editImage</option>
+          <option value="chat">Task: chat</option>
+        </select>
+        <select id="sel-pref" aria-label="Routing Preference" style="background:#1a2432;color:#f1f5f9;border:1px solid #2b3b50;border-radius:10px;padding:10px;min-height:48px;">
+          <option value="balanced">Mode: Balanced</option>
+          <option value="quality">Mode: Quality First</option>
+          <option value="speed">Mode: Speed First</option>
+          <option value="free">Mode: Free Tier</option>
+          <option value="offline">Mode: Offline Only</option>
+        </select>
+      </div>
+      <div class="btn-grid">
+        <button class="primary" id="btn-route-run">Route &amp; Run Task</button>
+        <button id="btn-show-quotas">View localStorage Quotas</button>
+      </div>
+      <pre id="router-output">Tap "Route &amp; Run Task" to evaluate all 12 providers.</pre>
+    </section>
+
+    <section class="card">
+      <h2>Native AndroidBridge Capabilities</h2>
+      <p>Invoke Android Photo Picker, SAF model picker, Share Sheet, Generation Complete notifications, and SAF storage directly from JS.</p>
+      <div class="btn-grid">
+        <button id="btn-pick-image">Pick Image (Photo Picker)</button>
+        <button id="btn-pick-model">Pick Model File (SAF)</button>
+        <button class="emerald" id="btn-share-img">Share Generated Image</button>
+        <button id="btn-notify">Notify Generation Done</button>
+        <button id="btn-saf-dir">Link SAF Storage Folder</button>
+      </div>
+      <img id="img-preview" class="preview-img" alt="Selected or generated preview" />
+      <pre id="bridge-log">Waiting for AndroidBridge call...</pre>
+    </section>
+  </main>
+  <script src="./ai-router-runtime.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

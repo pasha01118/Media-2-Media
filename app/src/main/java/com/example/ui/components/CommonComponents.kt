@@ -284,17 +284,17 @@ fun SyntaxHighlightedCodeBlock(
 }
 
 private fun highlightCode(code: String, language: String): AnnotatedString {
-    val keywords = if (language == "python") {
-        setOf("import", "from", "def", "class", "return", "if", "else", "elif", "try", "except", "with", "as", "for", "in", "True", "False", "None")
-    } else {
-        setOf("set", "if", "then", "else", "elif", "fi", "for", "do", "done", "while", "in", "local", "export", "echo", "cat", "mkdir", "chmod", "bash", "nohup", "exec", "exit", "true", "false")
+    val keywords = when (language) {
+        "python" -> setOf("import", "from", "def", "class", "return", "if", "else", "elif", "try", "except", "with", "as", "for", "in", "True", "False", "None")
+        "typescript", "javascript" -> setOf("export", "import", "from", "interface", "type", "class", "extends", "implements", "public", "private", "readonly", "abstract", "async", "await", "function", "const", "let", "return", "if", "else", "for", "of", "in", "try", "catch", "throw", "new", "true", "false", "null")
+        else -> setOf("set", "if", "then", "else", "elif", "fi", "for", "do", "done", "while", "in", "local", "export", "echo", "cat", "mkdir", "chmod", "bash", "nohup", "exec", "exit", "true", "false")
     }
 
     return buildAnnotatedString {
         val lines = code.lines()
         lines.forEachIndexed { idx, line ->
             val trimmed = line.trimStart()
-            if (trimmed.startsWith("#")) {
+            if (trimmed.startsWith("#") || trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) {
                 withStyle(SpanStyle(color = CodeComment)) {
                     append(line)
                 }

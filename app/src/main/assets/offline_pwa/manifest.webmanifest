@@ -1,0 +1,9 @@
+{
+  "name": "TermuxDock AI Gateway",
+  "short_name": "TermuxDock",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0B0F14",
+  "theme_color": "#22D3EE",
+  "description": "Offline-ready AI Gateway PWA shell with native AndroidBridge integration."
+}

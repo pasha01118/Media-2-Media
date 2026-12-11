@@ -59,7 +59,8 @@ fun CleanupScreen(
     onCopyScript: (GeneratedScript) -> Unit,
     onExportAllToSaf: () -> Unit,
     onCopyCommand: (String, String) -> Unit,
-    onResetAppDataAndSaf: () -> Unit
+    onResetAppDataAndSaf: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null
 ) {
     val opts = state.cleanupOptions
     val cleanupScript = state.scripts.firstOrNull { it.id == "99_uninstall_cleanup" }
@@ -110,17 +111,31 @@ fun CleanupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column {
-                    Text(
-                        text = "Uninstall & Cleanup",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Safely remove containers, Termux:Boot hooks, daemons, or the rootless runtime.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onNavigateBack != null) {
+                        TextButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testTag("cleanup_back_button")
+                        ) {
+                            Text("← Back")
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Uninstall & Cleanup",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Safely remove containers, Termux:Boot hooks, daemons, or the rootless runtime.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
