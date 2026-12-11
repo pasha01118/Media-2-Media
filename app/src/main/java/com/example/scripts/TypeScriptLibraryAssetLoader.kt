@@ -17,17 +17,86 @@ object TypeScriptLibraryAssetLoader {
         val exportFileName: String,
         val title: String,
         val subtitle: String,
+        val category: ScriptCategory,
         val language: String,
         val highlights: List<String>
     )
 
     private val specs = listOf(
+        // -------------------- PWA & Workbox Configuration --------------------
+        TsAssetSpec(
+            id = "pwa_manifest_json",
+            assetPath = "offline_pwa/manifest.json",
+            exportFileName = "manifest.json",
+            title = "PWA · Web App Manifest (manifest.json)",
+            subtitle = "Standalone portrait, 192/512/maskable icons, Generate/Gallery/Settings shortcuts",
+            category = ScriptCategory.PWA_CONFIG,
+            language = "json",
+            highlights = listOf(
+                "Configures standalone display, portrait orientation, and categories [\"graphics\", \"creativity\", \"art\"].",
+                "Registers 192x192, 512x512, and maskable PNG icons plus Generate, Gallery, and Settings app shortcuts."
+            )
+        ),
+        TsAssetSpec(
+            id = "pwa_workbox_sw",
+            assetPath = "offline_pwa/sw.js",
+            exportFileName = "sw.js",
+            title = "PWA · Workbox Service Worker (sw.js)",
+            subtitle = "CacheFirst static, SWR API, offline.html fallback, Background Sync queue",
+            category = ScriptCategory.PWA_CONFIG,
+            language = "javascript",
+            highlights = listOf(
+                "Uses Workbox CacheFirst for static assets, StaleWhileRevalidate for /api/* & /v1/*, and offline.html fallback.",
+                "Queues failed POST /api/generate calls with BackgroundSyncPlugin (24h retention) + air-gapped native SW fallback."
+            )
+        ),
+        TsAssetSpec(
+            id = "pwa_model_cache_idb",
+            assetPath = "offline_pwa/model-cache-idb.js",
+            exportFileName = "model-cache-idb.js",
+            title = "PWA · 2 GB IndexedDB Model Cache",
+            subtitle = "LRU-evicted model blob store (up to 2 GB), persistent storage & offline queue",
+            category = ScriptCategory.PWA_CONFIG,
+            language = "javascript",
+            highlights = listOf(
+                "Caches AI model blobs in IndexedDB up to 2 GB with automatic least-recently-used eviction.",
+                "Requests navigator.storage.persist() and backs the offline Gallery and Background Sync queue fallback."
+            )
+        ),
+        TsAssetSpec(
+            id = "pwa_lifecycle_client",
+            assetPath = "offline_pwa/pwa-client.js",
+            exportFileName = "pwa-client.js",
+            title = "PWA · Install Prompt & Update Client",
+            subtitle = "beforeinstallprompt handler, SW update notification & cross-browser sync",
+            category = ScriptCategory.PWA_CONFIG,
+            language = "javascript",
+            highlights = listOf(
+                "Captures beforeinstallprompt for Chrome/Termux browsers and provides contextual Add-to-Home-Screen hints for Firefox/WebView.",
+                "Detects waiting Service Worker updates and sends SKIP_WAITING for seamless zero-broken-state reloads."
+            )
+        ),
+        TsAssetSpec(
+            id = "pwa_offline_fallback",
+            assetPath = "offline_pwa/offline.html",
+            exportFileName = "offline.html",
+            title = "PWA · Offline Fallback Page (offline.html)",
+            subtitle = "Precached offline shell when local AI gateway or network is unreachable",
+            category = ScriptCategory.PWA_CONFIG,
+            language = "html",
+            highlights = listOf(
+                "Served automatically by Workbox Navigation catch handler when requests fail offline.",
+                "Offers direct retry and one-tap return to cached Generate, Gallery, and 2 GB model cache tools."
+            )
+        ),
+        // -------------------- Zero-Dep ESM TypeScript AI Router --------------------
         TsAssetSpec(
             id = "ts_router_index",
             assetPath = "ai-router-src/index.ts",
             exportFileName = "ai-router-index.ts",
             title = "TS · Entry & Factory (index.ts)",
             subtitle = "Zero-dep ESM barrel exports & createDefaultAIRouter()",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Exports hardware detection, QuotaTracker, SmartAIRouter, and all 12 built-in providers.",
@@ -40,6 +109,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-types.ts",
             title = "TS · AIProvider & Types (types.ts)",
             subtitle = "Unified textToImage, imageToImage, editImage, chat interfaces",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Defines HardwareProfile, AIProvider, QuotaStatus, RouterDecision, and request/result contracts.",
@@ -52,6 +122,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-hardware.ts",
             title = "TS · Hardware Detector (hardware.ts)",
             subtitle = "Detects WebGPU, WebGL 2/1, CPU cores, deviceMemory, Battery & Network",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Probes navigator.gpu, WebGL2/1 renderer, hardwareConcurrency, deviceMemory, getBattery(), and navigator.connection.",
@@ -64,6 +135,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-quota.ts",
             title = "TS · Quota Tracker (quota.ts)",
             subtitle = "UTC daily quota windows persisted in localStorage",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Persists only numeric usage counts and UTC window dates in localStorage (never API keys).",
@@ -76,6 +148,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-router.ts",
             title = "TS · SmartAIRouter (router.ts)",
             subtitle = "Hardware, battery, network, quota & quality/speed scoring + fallback",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Scores candidates transparently across quality, speed, free quota, battery level, and network type.",
@@ -88,6 +161,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-providers-local.ts",
             title = "TS · Local Providers (WebGPU/WebGL/WASM)",
             subtitle = "Zero-network browser GPU shaders & embedded WASM kernel",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "WebGPUProvider, WebGLProvider (GLSL fragment shader), and WasmProvider (embedded valid WASM bytes).",
@@ -100,6 +174,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-providers-cloud-free.ts",
             title = "TS · Cloud Free (Gemini/Groq/HF/OpenRouter)",
             subtitle = "Zero-dependency fetch() REST clients with in-memory runtime keys",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Supports Gemini, Groq, Hugging Face Inference, and OpenRouter free-tier endpoints.",
@@ -112,6 +187,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-providers-cloud-gpu.ts",
             title = "TS · Cloud GPU (Replicate/RunPod/Vast)",
             subtitle = "Serverless & worker REST clients with prediction polling",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "Replicate async prediction polling, RunPod /runsync, and HTTPS-verified Vast.ai workers.",
@@ -124,6 +200,7 @@ object TypeScriptLibraryAssetLoader {
             exportFileName = "ai-router-providers-local-gpu.ts",
             title = "TS · Local GPU (ComfyUI :8188 & Ollama :11434)",
             subtitle = "Live localhost REST workflow queueing & local LLM chat",
+            category = ScriptCategory.TS_LIBRARY,
             language = "typescript",
             highlights = listOf(
                 "ComfyUIProvider probes /system_stats, queues /prompt workflows, polls /history, and downloads /view PNGs.",
@@ -143,7 +220,7 @@ object TypeScriptLibraryAssetLoader {
                 fileName = spec.exportFileName,
                 title = spec.title,
                 subtitle = spec.subtitle,
-                category = ScriptCategory.TS_LIBRARY,
+                category = spec.category,
                 language = spec.language,
                 learningHighlights = spec.highlights,
                 content = content,

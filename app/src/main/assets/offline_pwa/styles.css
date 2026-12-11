@@ -6,6 +6,7 @@
   --cyan: #22d3ee;
   --emerald: #34d399;
   --amber: #fbbf24;
+  --rose: #fb7185;
   --text: #f1f5f9;
   --muted: #94a3b8;
 }
@@ -14,11 +15,12 @@
 
 body {
   margin: 0;
-  padding: 16px;
+  padding: 16px 16px 32px;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, Roboto, sans-serif;
   line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .shell {
@@ -34,6 +36,21 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  object-fit: cover;
 }
 
 .badge {
@@ -55,6 +72,95 @@ body {
   color: var(--emerald);
 }
 
+.badge.cyan {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--cyan);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-hi);
+  flex-wrap: wrap;
+}
+
+.banner.install {
+  background: rgba(34, 211, 238, 0.10);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.banner.update {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.banner-copy {
+  flex: 1;
+  min-width: 180px;
+}
+
+.banner-copy strong {
+  display: block;
+  font-size: 13.5px;
+  margin-bottom: 2px;
+}
+
+.banner-copy span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.shortcut-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 6px;
+}
+
+.tab-btn {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 10px;
+}
+
+.tab-btn.active {
+  background: rgba(34, 211, 238, 0.16);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--cyan);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -62,15 +168,28 @@ body {
   padding: 16px;
 }
 
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
 h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 19px;
   letter-spacing: -0.02em;
 }
 
 h2 {
   margin: 0 0 6px 0;
   font-size: 15px;
+}
+
+.card-head h2 {
+  margin: 0;
 }
 
 p {
@@ -91,9 +210,26 @@ p {
   word-break: break-all;
 }
 
+.field-input,
+.field-select {
+  width: 100%;
+  background: var(--surface-hi);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+  min-height: 48px;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.field-input {
+  margin-top: 10px;
+}
+
 .btn-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -103,7 +239,7 @@ button {
   background: var(--surface-hi);
   color: var(--text);
   border-radius: 12px;
-  padding: 12px;
+  padding: 10px 14px;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -120,6 +256,108 @@ button.emerald {
   background: rgba(52, 211, 153, 0.18);
   color: var(--emerald);
   border-color: rgba(52, 211, 153, 0.5);
+}
+
+button.danger {
+  background: rgba(251, 113, 133, 0.14);
+  color: var(--rose);
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.progress-track {
+  margin-top: 12px;
+  width: 100%;
+  height: 10px;
+  background: #080c11;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--emerald));
+  transition: width 0.25s ease;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #080c11;
+  border: 1px solid var(--border);
+}
+
+.list-row-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.list-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.list-row-sub {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.gallery-card {
+  background: #080c11;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.gallery-card img {
+  width: 100%;
+  height: 116px;
+  object-fit: cover;
+  display: block;
+}
+
+.gallery-caption {
+  padding: 8px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  word-break: break-word;
 }
 
 pre {
@@ -140,8 +378,189 @@ pre {
 .preview-img {
   margin-top: 12px;
   max-width: 100%;
-  max-height: 180px;
+  max-height: 200px;
   border-radius: 12px;
   border: 1px solid var(--border);
   display: none;
 }
+
+/* -------------------- Docker Container Monitor Card (:2375) -------------------- */
+.docker-card {
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.05) 0%, var(--surface) 48%);
+  border-color: rgba(34, 211, 238, 0.30);
+}
+
+.docker-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 480px) {
+  .docker-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.docker-kpi {
+  background: #080c11;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.docker-kpi-label {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.docker-kpi-val {
+  display: block;
+  margin-top: 4px;
+  font-family: monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.docker-container-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: #080c11;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docker-container-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.docker-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+.docker-metric-chip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.docker-metric-chip strong {
+  color: var(--cyan);
+}
+
+.badge.err {
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: var(--rose);
+}
+
+.badge.muted {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: var(--muted);
+}
+
+.docker-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.docker-card-actions button {
+  flex: 1;
+  min-width: 130px;
+}
+
+.docker-log-drawer {
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #05080d;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docker-log-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.docker-log-toolbar select,
+.docker-log-toolbar button {
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.docker-log-box {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: #030509;
+  border: 1px solid var(--border);
+  font-family: monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.docker-log-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.docker-log-tag {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+.docker-log-tag.stdout {
+  background: rgba(34, 211, 238, 0.16);
+  color: var(--cyan);
+}
+
+.docker-log-tag.stderr {
+  background: rgba(251, 113, 133, 0.18);
+  color: var(--rose);
+}
+
+.docker-log-text.stdout {
+  color: #cffafe;
+}
+
+.docker-log-text.stderr {
+  color: #fecdd3;
+}
+
+

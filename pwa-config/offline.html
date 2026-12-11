@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#22D3EE" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>TermuxDock · Offline Fallback</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <h1>You Are Offline</h1>
+      <span class="badge">OFFLINE FALLBACK</span>
+    </header>
+
+    <section class="card">
+      <h2>Gateway Temporarily Unreachable</h2>
+      <p>
+        The Workbox Service Worker served this precached offline fallback page because the network
+        or local AI gateway server is currently offline. Any generation requests you submit are saved
+        in the Background Sync queue and will replay automatically once connectivity returns.
+      </p>
+      <div class="btn-grid">
+        <button class="primary" onclick="location.href='./index.html'">Open Cached PWA Workspace</button>
+        <button onclick="location.reload()">Retry Connection</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What Still Works Offline</h2>
+      <p>• Cached static PWA assets &amp; generated image gallery</p>
+      <p>• Up to 2 GB of AI models cached locally in IndexedDB</p>
+      <p>• Local WebGPU / WebGL / WASM inference &amp; queued generation jobs</p>
+    </section>
+  </main>
+</body>
+</html>

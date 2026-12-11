@@ -26,6 +26,7 @@ import com.example.model.RootlessEngineMode
 import com.example.model.SafWorkspaceSummary
 import com.example.model.ScriptCategory
 import com.example.model.ServerUrlValidator
+import com.example.monitor.DockerEngineMonitorClient
 import com.example.monitor.HealthCheckClient
 import com.example.monitor.LocalWebUiServer
 import com.example.scripts.RootlessDockerScriptGenerator
@@ -94,6 +95,7 @@ class TermuxDockViewModel(application: Application) : AndroidViewModel(applicati
     private val deviceInspector = DeviceEnvironmentInspector(appContext)
     private val safStorageManager = SafStorageManager(appContext)
     private val healthCheckClient = HealthCheckClient()
+    private val dockerEngineMonitorClient = DockerEngineMonitorClient()
     private val notificationHelper = AppNotificationHelper(appContext)
     private val connectivityObserver = NetworkConnectivityObserver(appContext)
     private val cacheManager = WebViewCacheManager(appContext)
@@ -104,6 +106,7 @@ class TermuxDockViewModel(application: Application) : AndroidViewModel(applicati
     private var healthPollJob: Job? = null
 
     private val localWebUiServer = LocalWebUiServer(
+        assetManager = appContext.assets,
         stateProvider = {
             val s = _uiState.value
             LocalWebUiServer.Snapshot(
@@ -116,7 +119,11 @@ class TermuxDockViewModel(application: Application) : AndroidViewModel(applicati
             )
         },
         onTriggerHealthProbe = { probeHealthInternal(notifyOnChange = false) },
-        onTriggerTermuxAction = { action -> handleWebUiAction(action) }
+        onTriggerTermuxAction = { action -> handleWebUiAction(action) },
+        onFetchDockerContainers = { dockerEngineMonitorClient.fetchSnapshotJson() },
+        onFetchDockerLogs = { id, tail, stream ->
+            dockerEngineMonitorClient.fetchContainerLogsJson(id, tail, stream)
+        }
     )
 
     val gatewayJsBridge: GatewayJsBridge = GatewayJsBridge(

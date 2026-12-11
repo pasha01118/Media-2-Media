@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#22D3EE" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>TermuxDock AI Gateway · Offline PWA</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="header-brand">
+        <img class="brand-icon" src="./icons/icon-192.png" alt="TermuxDock AI Gateway icon" />
+        <div>
+          <h1>TermuxDock AI Gateway</h1>
+          <p id="sw-status-line">Initializing Workbox PWA...</p>
+        </div>
+      </div>
+      <span class="badge" id="conn-badge">PWA READY</span>
+    </header>
+
+    <!-- New Service Worker Version Update Notification -->
+    <section class="banner update hidden" id="update-banner" role="status" aria-live="polite">
+      <div class="banner-copy">
+        <strong>New PWA version available</strong>
+        <span>Reload to activate the updated Workbox Service Worker and cached assets.</span>
+      </div>
+      <div class="banner-actions">
+        <button class="emerald" id="btn-apply-update">Update Now</button>
+        <button id="btn-dismiss-update">Later</button>
+      </div>
+    </section>
+
+    <!-- Install App Prompt Banner (Chrome / Termux browser / Firefox fallback) -->
+    <section class="banner install hidden" id="install-banner" role="region" aria-label="Install app">
+      <div class="banner-copy">
+        <strong>Install TermuxDock PWA</strong>
+        <span id="install-hint">Add to Home Screen for standalone portrait mode with Generate, Gallery, and Settings shortcuts.</span>
+      </div>
+      <div class="banner-actions">
+        <button class="primary" id="btn-install-app">Install App</button>
+        <button id="btn-dismiss-install">Hide</button>
+      </div>
+    </section>
+
+    <!-- PWA App Shortcuts Navigation (Generate · Gallery · Settings) -->
+    <nav class="shortcut-tabs" aria-label="PWA Shortcuts">
+      <button class="tab-btn active" id="tab-generate" data-tab="generate" type="button">Generate</button>
+      <button class="tab-btn" id="tab-gallery" data-tab="gallery" type="button">Gallery</button>
+      <button class="tab-btn" id="tab-settings" data-tab="settings" type="button">Settings</button>
+    </nav>
+
+    <!-- ==================== TAB 1: GENERATE ==================== -->
+    <div class="tab-panel" id="panel-generate">
+      <!-- Local Rootless Docker Container Monitor (:2375) -->
+      <section class="card docker-card" id="docker-monitor-card" aria-label="Docker container status monitor">
+        <div class="card-head">
+          <h2>Docker Container Monitor (:2375)</h2>
+          <span class="badge muted" id="docker-daemon-badge">CHECKING :2375</span>
+        </div>
+        <p id="docker-daemon-meta">Querying local rootless Docker Engine at 127.0.0.1:2375 for running container health metrics.</p>
+
+        <div class="docker-kpi-grid">
+          <div class="docker-kpi">
+            <span class="docker-kpi-label">Running</span>
+            <span class="docker-kpi-val" id="docker-kpi-running">0 / 0</span>
+          </div>
+          <div class="docker-kpi">
+            <span class="docker-kpi-label">Healthy</span>
+            <span class="docker-kpi-val" id="docker-kpi-healthy">0</span>
+          </div>
+          <div class="docker-kpi">
+            <span class="docker-kpi-label">CPU Load</span>
+            <span class="docker-kpi-val" id="docker-kpi-cpu">0.0%</span>
+          </div>
+          <div class="docker-kpi">
+            <span class="docker-kpi-label">Memory</span>
+            <span class="docker-kpi-val" id="docker-kpi-mem">0 MB</span>
+          </div>
+        </div>
+
+        <div class="btn-grid">
+          <button class="primary" id="btn-docker-refresh" type="button">Refresh :2375</button>
+          <button class="emerald" id="btn-docker-autopoll" type="button">Auto-Poll: ON (10s)</button>
+        </div>
+
+        <div class="list-stack" id="docker-container-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Smart Provider Router (12 Providers · 4 Tiers)</h2>
+          <span class="badge cyan" id="net-pill">ONLINE</span>
+        </div>
+        <p>Routes across Local (WebGPU/WebGL/WASM), Local GPU (ComfyUI :8188 / Ollama :11434), Cloud Free &amp; Cloud GPU with Background Sync queue fallback.</p>
+        <input
+          id="prompt-input"
+          class="field-input"
+          type="text"
+          value="ARM64 neon cyberpunk server rack blueprint"
+          aria-label="Generation Prompt"
+          placeholder="Describe an image or chat prompt..."
+        />
+        <div class="btn-grid">
+          <select id="sel-task" class="field-select" aria-label="AI Task Type">
+            <option value="textToImage">Task: textToImage</option>
+            <option value="imageToImage">Task: imageToImage</option>
+            <option value="editImage">Task: editImage</option>
+            <option value="chat">Task: chat</option>
+          </select>
+          <select id="sel-pref" class="field-select" aria-label="Routing Preference">
+            <option value="balanced">Mode: Balanced</option>
+            <option value="quality">Mode: Quality First</option>
+            <option value="speed">Mode: Speed First</option>
+            <option value="free">Mode: Free Tier</option>
+            <option value="offline">Mode: Offline Only</option>
+          </select>
+        </div>
+        <div class="btn-grid">
+          <button class="primary" id="btn-route-run">Route &amp; Generate</button>
+          <button class="emerald" id="btn-enqueue-job">Queue Background Sync</button>
+        </div>
+        <img id="img-preview" class="preview-img" alt="Selected or generated preview" />
+        <pre id="router-output">Tap "Route &amp; Generate" to run Smart Provider Router or queue for Background Sync.</pre>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Background Sync Generation Queue</h2>
+          <span class="badge" id="queue-count-badge">0 QUEUED</span>
+        </div>
+        <p>Failed or offline POST /api/generate jobs are persisted in IndexedDB &amp; Workbox BackgroundSync (24h retention) and replayed automatically when online.</p>
+        <div class="btn-grid">
+          <button id="btn-flush-queue">Replay Queued Jobs</button>
+          <button id="btn-probe-api">Probe API (SWR Cache)</button>
+        </div>
+        <div class="list-stack" id="queue-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Native AndroidBridge Capabilities</h2>
+        <p>Invoke Android Photo Picker, SAF model picker, Share Sheet, Generation Complete notifications, and SAF storage directly from JS.</p>
+        <div class="btn-grid">
+          <button id="btn-pick-image">Pick Image (Photo Picker)</button>
+          <button id="btn-pick-model">Pick Model File (SAF)</button>
+          <button class="emerald" id="btn-share-img">Share Generated Image</button>
+          <button id="btn-notify">Notify Generation Done</button>
+          <button id="btn-saf-dir">Link SAF Storage Folder</button>
+          <button id="btn-caps">Inspect Native Bridge</button>
+        </div>
+        <pre id="bridge-log">Waiting for AndroidBridge call...</pre>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 2: GALLERY ==================== -->
+    <div class="tab-panel hidden" id="panel-gallery">
+      <section class="card">
+        <div class="card-head">
+          <h2>Offline Gallery (IndexedDB)</h2>
+          <span class="badge cyan" id="gallery-count-badge">0 ITEMS</span>
+        </div>
+        <p>Generated images saved automatically to IndexedDB so they remain browsable offline across Termux browser, Chrome, Firefox, and WebView.</p>
+        <div class="btn-grid">
+          <button class="primary" id="btn-goto-generate">Create New Image</button>
+          <button class="danger" id="btn-clear-gallery">Clear Gallery</button>
+        </div>
+        <div class="gallery-grid" id="gallery-grid"></div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: SETTINGS ==================== -->
+    <div class="tab-panel hidden" id="panel-settings">
+      <section class="card">
+        <div class="card-head">
+          <h2>IndexedDB Model Cache (Up to 2 GB)</h2>
+          <span class="badge ok" id="model-usage-badge">0 MB / 2 GB</span>
+        </div>
+        <p>Stores local ONNX/GGUF/WebGPU model shards in IndexedDB with automatic LRU eviction at 2 GB and persistent storage requests.</p>
+        <div class="progress-track" aria-label="Model cache usage">
+          <div class="progress-fill" id="model-progress-fill"></div>
+        </div>
+        <div class="stat-row">
+          <span id="model-stat-text">0 models cached · 0% of 2 GB budget</span>
+          <span id="browser-quota-text">Browser estimate: checking...</span>
+        </div>
+        <div class="btn-grid">
+          <button class="primary" id="btn-cache-sample-model">Cache 4 MB Test Model</button>
+          <button id="btn-request-persist">Request Persistent Storage</button>
+          <button class="danger" id="btn-clear-models">Clear Model Cache</button>
+        </div>
+        <div class="list-stack" id="model-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Gateway Connection &amp; PWA Lifecycle</h2>
+        <p id="status-msg">Running Workbox-enabled PWA with offline fallback, install prompt handling, and update checks.</p>
+        <div class="url-pill" id="target-url">http://localhost:3000</div>
+        <div class="btn-grid">
+          <button class="primary" id="btn-retry">Retry Live Gateway</button>
+          <button class="emerald" id="btn-check-update">Check SW Updates</button>
+          <button id="btn-open-offline-page">Preview Offline Fallback</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Runtime Hardware &amp; Quotas</h2>
+        <p>Live detection of WebGPU, WebGL 2/1, CPU cores, deviceMemory, Battery API, Network API, and localStorage quotas.</p>
+        <div class="btn-grid">
+          <button class="emerald" id="btn-detect-hw">Detect Hardware</button>
+          <button id="btn-show-quotas">View Quotas</button>
+          <button id="btn-reset-quota">Reset Quotas</button>
+        </div>
+        <pre id="hw-output">Detecting hardware...</pre>
+      </section>
+    </div>
+  </main>
+
+  <script src="./model-cache-idb.js"></script>
+  <script src="./pwa-client.js"></script>
+  <script src="./ai-router-runtime.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

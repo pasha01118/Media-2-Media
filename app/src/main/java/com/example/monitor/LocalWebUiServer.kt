@@ -1,5 +1,6 @@
 package com.example.monitor
 
+import android.content.res.AssetManager
 import com.example.model.ActivityLogEntry
 import com.example.model.DeviceEnvironment
 import com.example.model.GatewayConfig
@@ -21,13 +22,17 @@ import java.net.Socket
 import java.net.URLDecoder
 
 /**
- * Lightweight, zero-dependency HTTP/1.1 loopback management Web UI server running
- * strictly on 127.0.0.1:<port>. Powers both the in-app WebView and external Android browsers.
+ * Lightweight, zero-dependency HTTP/1.1 loopback management Web UI & PWA server running
+ * strictly on 127.0.0.1:<port>. Powers the in-app WebView, Workbox Service Worker,
+ * installable manifest.json, and external browsers (Chrome, Firefox, Termux browser).
  */
 class LocalWebUiServer(
+    private val assetManager: AssetManager,
     private val stateProvider: () -> Snapshot,
     private val onTriggerHealthProbe: suspend () -> HealthCheckResult,
-    private val onTriggerTermuxAction: (action: String) -> String
+    private val onTriggerTermuxAction: (action: String) -> String,
+    private val onFetchDockerContainers: suspend () -> String,
+    private val onFetchDockerLogs: suspend (containerId: String, tail: Int, stream: String) -> String
 ) {
     data class Snapshot(
         val config: GatewayConfig,
@@ -37,6 +42,29 @@ class LocalWebUiServer(
         val scripts: List<GeneratedScript>,
         val logs: List<ActivityLogEntry>
     )
+
+    companion object {
+        private const val MAX_REQUEST_BODY_BYTES = 32 * 1024
+
+        // Strict static allowlist prevents path traversal while serving full PWA + icons
+        private val PWA_STATIC_ALLOWLIST: Map<String, Pair<String, String>> = mapOf(
+            "/pwa" to ("offline_pwa/index.html" to "text/html; charset=utf-8"),
+            "/pwa/" to ("offline_pwa/index.html" to "text/html; charset=utf-8"),
+            "/pwa/index.html" to ("offline_pwa/index.html" to "text/html; charset=utf-8"),
+            "/pwa/offline.html" to ("offline_pwa/offline.html" to "text/html; charset=utf-8"),
+            "/pwa/manifest.json" to ("offline_pwa/manifest.json" to "application/manifest+json; charset=utf-8"),
+            "/pwa/sw.js" to ("offline_pwa/sw.js" to "application/javascript; charset=utf-8"),
+            "/pwa/styles.css" to ("offline_pwa/styles.css" to "text/css; charset=utf-8"),
+            "/pwa/app.js" to ("offline_pwa/app.js" to "application/javascript; charset=utf-8"),
+            "/pwa/pwa-client.js" to ("offline_pwa/pwa-client.js" to "application/javascript; charset=utf-8"),
+            "/pwa/model-cache-idb.js" to ("offline_pwa/model-cache-idb.js" to "application/javascript; charset=utf-8"),
+            "/pwa/ai-router-runtime.js" to ("offline_pwa/ai-router-runtime.js" to "application/javascript; charset=utf-8"),
+            "/pwa/icons/icon-192.png" to ("offline_pwa/icons/icon-192.png" to "image/png"),
+            "/pwa/icons/icon-512.png" to ("offline_pwa/icons/icon-512.png" to "image/png"),
+            "/pwa/icons/icon-maskable-192.png" to ("offline_pwa/icons/icon-maskable-192.png" to "image/png"),
+            "/pwa/icons/icon-maskable-512.png" to ("offline_pwa/icons/icon-maskable-512.png" to "image/png")
+        )
+    }
 
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
@@ -62,7 +90,7 @@ class LocalWebUiServer(
                         break
                     }
                     launch(Dispatchers.IO) {
-                        handleClient(client)
+                        runCatching { handleClient(client) }
                     }
                 }
             }
@@ -88,10 +116,26 @@ class LocalWebUiServer(
             val method = parts[0].uppercase()
             val rawPath = parts[1]
 
-            // Drain HTTP headers
+            var contentLength = 0
             var header = reader.readLine()
             while (!header.isNullOrEmpty()) {
+                if (header.startsWith("Content-Length:", ignoreCase = true)) {
+                    contentLength = header.substringAfter(":").trim().toIntOrNull()?.coerceIn(0, MAX_REQUEST_BODY_BYTES) ?: 0
+                }
                 header = reader.readLine()
+            }
+
+            val requestBody = if (method == "POST" && contentLength > 0) {
+                val chars = CharArray(contentLength)
+                var readTotal = 0
+                while (readTotal < contentLength) {
+                    val count = reader.read(chars, readTotal, contentLength - readTotal)
+                    if (count <= 0) break
+                    readTotal += count
+                }
+                String(chars, 0, readTotal)
+            } else {
+                ""
             }
 
             val path = rawPath.substringBefore("?")
@@ -101,8 +145,65 @@ class LocalWebUiServer(
                 method == "GET" && (path == "/" || path == "/index.html") -> {
                     writeResponse(client, 200, "text/html; charset=utf-8", renderDashboardHtml(stateProvider()))
                 }
+                method == "GET" && PWA_STATIC_ALLOWLIST.containsKey(path) -> {
+                    val (assetPath, mimeType) = PWA_STATIC_ALLOWLIST.getValue(path)
+                    val bytes = runCatching {
+                        assetManager.open(assetPath).use { it.readBytes() }
+                    }.getOrNull()
+                    if (bytes != null) {
+                        val extraHeaders = mutableMapOf<String, String>()
+                        if (path == "/pwa/sw.js") {
+                            extraHeaders["Service-Worker-Allowed"] = "/pwa/"
+                            extraHeaders["Cache-Control"] = "no-cache"
+                        } else if (path.startsWith("/pwa/icons/")) {
+                            extraHeaders["Cache-Control"] = "public, max-age=86400"
+                        }
+                        writeBinaryResponse(client, 200, mimeType, bytes, extraHeaders)
+                    } else {
+                        writeResponse(client, 404, "text/plain; charset=utf-8", "PWA asset missing")
+                    }
+                }
                 method == "GET" && path == "/api/status" -> {
                     writeResponse(client, 200, "application/json; charset=utf-8", buildStatusJson(stateProvider()))
+                }
+                method == "GET" && path == "/api/docker/containers" -> {
+                    writeResponse(client, 200, "application/json; charset=utf-8", onFetchDockerContainers())
+                }
+                method == "GET" && path == "/api/docker/logs" -> {
+                    val paramsMap = query.split("&")
+                        .mapNotNull { kv ->
+                            val idx = kv.indexOf('=')
+                            if (idx > 0) {
+                                kv.substring(0, idx) to runCatching {
+                                    URLDecoder.decode(kv.substring(idx + 1), "UTF-8")
+                                }.getOrDefault("")
+                            } else {
+                                null
+                            }
+                        }
+                        .toMap()
+                    val containerId = paramsMap["id"].orEmpty()
+                    val tail = paramsMap["tail"]?.toIntOrNull() ?: 100
+                    val stream = paramsMap["stream"].orEmpty().ifBlank { "all" }
+                    writeResponse(
+                        client,
+                        200,
+                        "application/json; charset=utf-8",
+                        onFetchDockerLogs(containerId, tail, stream)
+                    )
+                }
+                method == "POST" && path == "/api/generate" -> {
+                    val parsed = runCatching { JSONObject(requestBody) }.getOrNull()
+                    val task = parsed?.optString("task", "textToImage") ?: "textToImage"
+                    val jobId = parsed?.optString("id", "gen_${System.currentTimeMillis()}") ?: "gen_${System.currentTimeMillis()}"
+                    val ack = JSONObject().apply {
+                        put("ok", true)
+                        put("jobId", jobId)
+                        put("task", task)
+                        put("replayedAt", System.currentTimeMillis())
+                        put("message", "Accepted by TermuxDock loopback gateway for $task.")
+                    }
+                    writeResponse(client, 200, "application/json; charset=utf-8", ack.toString())
                 }
                 method == "POST" && path == "/api/healthcheck" -> {
                     val result = onTriggerHealthProbe()
@@ -218,6 +319,7 @@ class LocalWebUiServer(
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
+              <link rel="manifest" href="/pwa/manifest.json" />
               <title>TermuxDock · Local Container Console</title>
               <style>
                 :root {
@@ -268,6 +370,7 @@ class LocalWebUiServer(
                   </div>
                   <div class="actions">
                     <button class="btn-primary" onclick="probeHealth()">Probe Health Now</button>
+                    <button class="btn-sec" onclick="window.location.href='/pwa/index.html'">Open Installable PWA</button>
                     <button class="btn-sec" onclick="triggerAction('deploy')">Start / Deploy in Termux</button>
                     <button class="btn-sec" onclick="triggerAction('restart')">Restart Container</button>
                     <button class="btn-sec" onclick="triggerAction('boot')">Install Termux:Boot</button>
@@ -320,17 +423,34 @@ class LocalWebUiServer(
         body: String,
         extraHeaders: Map<String, String> = emptyMap()
     ) {
+        writeBinaryResponse(
+            socket = socket,
+            statusCode = statusCode,
+            contentType = contentType,
+            bodyBytes = body.toByteArray(Charsets.UTF_8),
+            extraHeaders = extraHeaders
+        )
+    }
+
+    private fun writeBinaryResponse(
+        socket: Socket,
+        statusCode: Int,
+        contentType: String,
+        bodyBytes: ByteArray,
+        extraHeaders: Map<String, String> = emptyMap()
+    ) {
         val statusText = when (statusCode) {
             200 -> "OK"
             404 -> "Not Found"
             else -> "Error"
         }
-        val bodyBytes = body.toByteArray(Charsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 $statusCode $statusText\r\n")
             append("Content-Type: $contentType\r\n")
             append("Content-Length: ${bodyBytes.size}\r\n")
-            append("Cache-Control: no-store\r\n")
+            if (!extraHeaders.containsKey("Cache-Control")) {
+                append("Cache-Control: no-store\r\n")
+            }
             append("Connection: close\r\n")
             extraHeaders.forEach { (k, v) -> append("$k: $v\r\n") }
             append("\r\n")

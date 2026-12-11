@@ -90,13 +90,18 @@
       renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
       vendor = ext ? String(gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)) : String(gl.getParameter(gl.VENDOR));
     } catch {}
-    return {
+    const result = {
       webgl2: Boolean(gl2),
       webgl1: Boolean(gl2 || gl1),
       renderer,
       vendor,
       maxTextureSize: Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || undefined,
     };
+    try {
+      const loseCtx = gl.getExtension('WEBGL_lose_context');
+      if (loseCtx) loseCtx.loseContext();
+    } catch {}
+    return result;
   }
 
   async function detectBattery() {

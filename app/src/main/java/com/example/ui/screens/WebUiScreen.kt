@@ -3,7 +3,10 @@ package com.example.ui.screens
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.view.View
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -12,6 +15,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,6 +84,19 @@ enum class GatewayWebTab(val label: String) {
     TERMUX_CONSOLE("Termux Console")
 }
 
+private fun shouldPreferSoftwareWebViewLayer(): Boolean {
+    val isEmulator = Build.FINGERPRINT.startsWith("generic") ||
+        Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
+        Build.MODEL.contains("Emulator", ignoreCase = true) ||
+        Build.MODEL.contains("Android SDK built for", ignoreCase = true) ||
+        Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+        Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+        Build.PRODUCT.contains("sdk", ignoreCase = true) ||
+        Build.PRODUCT.contains("cutf", ignoreCase = true)
+    if (!isEmulator) return false
+    return !File("/dev/dri/renderD128").exists()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -101,11 +118,20 @@ fun WebUiScreen(
     var loadProgress by remember { mutableIntStateOf(100) }
     var canGoBack by remember { mutableStateOf(false) }
     var showingOfflinePwa by remember { mutableStateOf(false) }
+    var forceSoftwareLayer by remember { mutableStateOf(shouldPreferSoftwareWebViewLayer()) }
+    var rendererRecoveryToken by remember { mutableIntStateOf(0) }
 
     val configuredGatewayUrl = state.config.gatewayBaseUrl
     val latestConfiguredUrl by rememberUpdatedState(configuredGatewayUrl)
     val latestSelectedTab by rememberUpdatedState(selectedTab)
+    val latestActivePort by rememberUpdatedState(state.activeWebUiPort)
+    val latestServerRunning by rememberUpdatedState(state.isWebUiServerRunning)
     val consoleUrl = state.activeWebUiPort?.let { "http://127.0.0.1:$it" } ?: state.config.localWebUiUrl
+    val livePwaBaseUrl = if (state.isWebUiServerRunning && state.activeWebUiPort != null) {
+        "http://127.0.0.1:${state.activeWebUiPort}/pwa/index.html"
+    } else {
+        "file:///android_asset/offline_pwa/index.html"
+    }
     val activeTargetUrl = when (selectedTab) {
         GatewayWebTab.AI_GATEWAY -> configuredGatewayUrl
         GatewayWebTab.TERMUX_CONSOLE -> consoleUrl
@@ -125,9 +151,15 @@ fun WebUiScreen(
         onConsumeBridgeEvent()
     }
 
-    // Cleanly detach WebView on disposal
+    // Cleanly stop and destroy WebView on disposal to prevent leaking native GPU/EGL contexts
     DisposableEffect(Unit) {
         onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                onPause()
+                removeJavascriptInterface("AndroidBridge")
+                destroy()
+            }
             webViewRef = null
         }
     }
@@ -262,7 +294,7 @@ fun WebUiScreen(
                                 val encoded = URLEncoder.encode(configuredGatewayUrl, "UTF-8")
                                 showingOfflinePwa = true
                                 webViewRef?.loadUrl(
-                                    "file:///android_asset/offline_pwa/index.html?target=$encoded&reason=Manual+Offline+PWA+Shell"
+                                    "$livePwaBaseUrl?target=$encoded&reason=Workbox+PWA+Shell"
                                 )
                             },
                             modifier = Modifier
@@ -271,7 +303,7 @@ fun WebUiScreen(
                         ) {
                             Icon(Icons.Rounded.CloudOff, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Offline PWA & Bridge", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Workbox PWA", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     } else {
                         FilledTonalButton(
@@ -287,7 +319,14 @@ fun WebUiScreen(
                     }
 
                     IconButton(
-                        onClick = { onOpenInBrowser(activeTargetUrl) },
+                        onClick = {
+                            val externalUrl = if (showingOfflinePwa && state.isWebUiServerRunning && state.activeWebUiPort != null) {
+                                "http://127.0.0.1:${state.activeWebUiPort}/pwa/index.html"
+                            } else {
+                                activeTargetUrl
+                            }
+                            onOpenInBrowser(externalUrl)
+                        },
                         modifier = Modifier.testTag("open_webui_browser_button")
                     ) {
                         Icon(Icons.Rounded.OpenInBrowser, contentDescription = "Open in external browser")
@@ -336,7 +375,7 @@ fun WebUiScreen(
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        val loadKey = "$selectedTab|$activeTargetUrl|${state.webUiReloadToken}"
+                        val loadKey = "$selectedTab|$activeTargetUrl|${state.webUiReloadToken}|$rendererRecoveryToken"
                         AndroidView(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -344,6 +383,9 @@ fun WebUiScreen(
                                 .testTag("embedded_webui_webview"),
                             factory = { context ->
                                 WebView(context).apply {
+                                    if (forceSoftwareLayer) {
+                                        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                    }
                                     settings.apply {
                                         javaScriptEnabled = true
                                         domStorageEnabled = state.config.enableOfflinePwaCache
@@ -393,7 +435,7 @@ fun WebUiScreen(
                                         ): Boolean {
                                             val target = request?.url?.toString() ?: return true
                                             // Keep configured gateway, localhost, and offline PWA inside bridged WebView
-                                            if (ServerUrlValidator.isOriginAllowedForBridge(target, configuredGatewayUrl)) {
+                                            if (ServerUrlValidator.isOriginAllowedForBridge(target, latestConfiguredUrl)) {
                                                 return false
                                             }
                                             // Open external links in system browser outside the privileged bridge
@@ -408,7 +450,8 @@ fun WebUiScreen(
 
                                         override fun onPageFinished(view: WebView?, url: String?) {
                                             canGoBack = view?.canGoBack() == true
-                                            showingOfflinePwa = url?.startsWith("file:///android_asset/offline_pwa/") == true
+                                            showingOfflinePwa = url?.startsWith("file:///android_asset/offline_pwa/") == true ||
+                                                url?.contains("/pwa/") == true
                                         }
 
                                         override fun onReceivedError(
@@ -416,15 +459,31 @@ fun WebUiScreen(
                                             request: WebResourceRequest?,
                                             error: WebResourceError?
                                         ) {
-                                            if (request?.isForMainFrame == true && selectedTab == GatewayWebTab.AI_GATEWAY) {
+                                            if (request?.isForMainFrame == true && latestSelectedTab == GatewayWebTab.AI_GATEWAY) {
                                                 val reason = error?.description?.toString() ?: "Server Unreachable"
-                                                val encodedTarget = URLEncoder.encode(configuredGatewayUrl, "UTF-8")
+                                                val encodedTarget = URLEncoder.encode(latestConfiguredUrl, "UTF-8")
                                                 val encodedReason = URLEncoder.encode(reason, "UTF-8")
+                                                val fallbackBase = if (latestServerRunning && latestActivePort != null) {
+                                                    "http://127.0.0.1:$latestActivePort/pwa/index.html"
+                                                } else {
+                                                    "file:///android_asset/offline_pwa/index.html"
+                                                }
                                                 showingOfflinePwa = true
                                                 view?.loadUrl(
-                                                    "file:///android_asset/offline_pwa/index.html?target=$encodedTarget&reason=$encodedReason"
+                                                    "$fallbackBase?target=$encodedTarget&reason=$encodedReason"
                                                 )
                                             }
+                                        }
+
+                                        override fun onRenderProcessGone(
+                                            view: WebView?,
+                                            detail: RenderProcessGoneDetail?
+                                        ): Boolean {
+                                            // Recover gracefully in software mode instead of letting Android kill the app
+                                            forceSoftwareLayer = true
+                                            view?.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                            rendererRecoveryToken += 1
+                                            return true
                                         }
                                     }
 
@@ -435,6 +494,9 @@ fun WebUiScreen(
                             },
                             update = { webView ->
                                 webViewRef = webView
+                                if (forceSoftwareLayer && webView.layerType != View.LAYER_TYPE_SOFTWARE) {
+                                    webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                                }
                                 webView.settings.domStorageEnabled = state.config.enableOfflinePwaCache
                                 webView.settings.databaseEnabled = state.config.enableOfflinePwaCache
                                 webView.settings.cacheMode = if (!state.isOnline && state.config.enableOfflinePwaCache) {

@@ -1,0 +1,81 @@
+{
+  "id": "./index.html",
+  "name": "TermuxDock AI Gateway",
+  "short_name": "TermuxDock",
+  "description": "Local-first ARM64 AI Gateway PWA with Workbox offline caching, 2GB IndexedDB model cache, background generation sync, and native Android bridge.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0B0F14",
+  "theme_color": "#22D3EE",
+  "categories": ["graphics", "creativity", "art"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Generate",
+      "short_name": "Generate",
+      "description": "Create AI images or chat completions with Smart Router",
+      "url": "./index.html?shortcut=generate#generate",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Gallery",
+      "short_name": "Gallery",
+      "description": "Browse cached generated images and queued jobs",
+      "url": "./index.html?shortcut=gallery#gallery",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "short_name": "Settings",
+      "description": "Manage 2GB IndexedDB model cache, offline PWA, and quotas",
+      "url": "./index.html?shortcut=settings#settings",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

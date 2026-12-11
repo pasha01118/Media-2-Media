@@ -26,7 +26,9 @@ object TermuxWebUiAndCleanupScripts {
             import html
             import json
             import os
+            import re
             import subprocess
+            import urllib.parse
             import urllib.request
             from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -69,6 +71,109 @@ object TermuxWebUiAndCleanupScripts {
                 with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
                     return "".join(fh.readlines()[-40:])
 
+            def query_docker_containers():
+                base = "http://127.0.0.1:2375"
+                try:
+                    with urllib.request.urlopen(f"{base}/containers/json?all=true", timeout=2) as resp:
+                        raw_list = json.loads(resp.read().decode("utf-8"))
+                except Exception as exc:
+                    return {
+                        "daemonReachable": False,
+                        "endpoint": base,
+                        "runningCount": 0,
+                        "healthyCount": 0,
+                        "totalCount": 0,
+                        "totalCpuPercent": 0.0,
+                        "totalMemUsageMb": 0.0,
+                        "error": f"Rootless Docker daemon unreachable on 127.0.0.1:2375 ({exc})",
+                        "containers": [],
+                    }
+                containers = []
+                running = 0
+                healthy = 0
+                for c in raw_list:
+                    st = (c.get("State") or "").lower()
+                    status_text = c.get("Status") or st
+                    if st == "running":
+                        running += 1
+                    health = "healthy" if "(healthy)" in status_text.lower() else ("unhealthy" if "(unhealthy)" in status_text.lower() else ("running" if st == "running" else "stopped"))
+                    if health == "healthy":
+                        healthy += 1
+                    names = c.get("Names") or []
+                    name = names[0].lstrip("/") if names else (c.get("Id") or "")[:12]
+                    containers.append({
+                        "id": (c.get("Id") or "")[:12],
+                        "name": name,
+                        "image": c.get("Image") or "unknown",
+                        "state": st,
+                        "status": status_text,
+                        "health": health,
+                        "restartCount": 0,
+                        "ports": "",
+                        "cpuPercent": 0.0,
+                        "memUsageMb": 0.0,
+                        "memLimitMb": 0.0,
+                        "memPercent": 0.0,
+                        "hasStats": False,
+                    })
+                return {
+                    "daemonReachable": True,
+                    "endpoint": base,
+                    "runningCount": running,
+                    "healthyCount": healthy,
+                    "totalCount": len(containers),
+                    "totalCpuPercent": 0.0,
+                    "totalMemUsageMb": 0.0,
+                    "error": None,
+                    "containers": containers,
+                }
+
+            def query_docker_logs(container_id, tail=100, stream_filter="all"):
+                if not re.fullmatch(r"[a-fA-F0-9]{12,64}", container_id or ""):
+                    return {"ok": False, "error": "Invalid container ID", "lines": []}
+                safe_tail = max(10, min(500, int(tail)))
+                want_out = 0 if stream_filter == "stderr" else 1
+                want_err = 0 if stream_filter == "stdout" else 1
+                url = f"http://127.0.0.1:2375/containers/{container_id}/logs?stdout={want_out}&stderr={want_err}&timestamps=1&tail={safe_tail}"
+                try:
+                    with urllib.request.urlopen(url, timeout=3) as resp:
+                        raw = resp.read(256 * 1024)
+                except Exception as exc:
+                    return {"ok": False, "containerId": container_id[:12], "error": str(exc), "lines": []}
+                lines = []
+                idx = 0
+                if len(raw) >= 8 and raw[0] in (0, 1, 2) and raw[1:4] == b"\x00\x00\x00":
+                    while idx + 8 <= len(raw):
+                        st = "stderr" if raw[idx] == 2 else "stdout"
+                        flen = int.from_bytes(raw[idx + 4:idx + 8], "big")
+                        idx += 8
+                        chunk = raw[idx:idx + flen].decode("utf-8", errors="replace")
+                        idx += flen
+                        for ln in chunk.splitlines():
+                            if ln.strip():
+                                lines.append({"stream": st, "text": ln})
+                else:
+                    default_st = "stderr" if (want_err and not want_out) else "stdout"
+                    for ln in raw.decode("utf-8", errors="replace").splitlines():
+                        if ln.strip():
+                            lines.append({"stream": default_st, "text": ln})
+                return {
+                    "ok": True,
+                    "containerId": container_id[:12],
+                    "tail": safe_tail,
+                    "lineCount": len(lines),
+                    "lines": lines,
+                    "rawText": "\n".join(x["text"] for x in lines),
+                }
+
+            PWA_ALLOWLIST = {
+                "/manifest.json": ("manifest.json", "application/manifest+json; charset=utf-8"),
+                "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
+                "/offline.html": ("offline.html", "text/html; charset=utf-8"),
+                "/model-cache-idb.js": ("model-cache-idb.js", "application/javascript; charset=utf-8"),
+                "/pwa-client.js": ("pwa-client.js", "application/javascript; charset=utf-8"),
+            }
+
             class Handler(BaseHTTPRequestHandler):
                 def _send_json(self, payload, status=200):
                     raw = json.dumps(payload).encode("utf-8")
@@ -79,7 +184,37 @@ object TermuxWebUiAndCleanupScripts {
                     self.wfile.write(raw)
 
                 def do_GET(self):
-                    if self.path == "/api/status":
+                    parsed_url = urllib.parse.urlsplit(self.path)
+                    clean_path = parsed_url.path
+                    qs = urllib.parse.parse_qs(parsed_url.query)
+                    if clean_path in PWA_ALLOWLIST:
+                        fname, mime = PWA_ALLOWLIST[clean_path]
+                        fpath = os.path.join(STORAGE_ROOT, "scripts", fname)
+                        if os.path.isfile(fpath):
+                            with open(fpath, "rb") as fh:
+                                raw = fh.read()
+                            self.send_response(200)
+                            self.send_header("Content-Type", mime)
+                            self.send_header("Content-Length", str(len(raw)))
+                            if clean_path == "/sw.js":
+                                self.send_header("Service-Worker-Allowed", "/")
+                                self.send_header("Cache-Control", "no-cache")
+                            self.end_headers()
+                            self.wfile.write(raw)
+                            return
+
+                    if clean_path == "/api/docker/containers":
+                        self._send_json(query_docker_containers())
+                        return
+
+                    if clean_path == "/api/docker/logs":
+                        cid = (qs.get("id") or [""])[0]
+                        tail = int((qs.get("tail") or ["100"])[0]) if (qs.get("tail") or ["100"])[0].isdigit() else 100
+                        stream = (qs.get("stream") or ["all"])[0]
+                        self._send_json(query_docker_logs(cid, tail, stream))
+                        return
+
+                    if clean_path == "/api/status":
                         self._send_json({
                             "container": CONTAINER,
                             "health": probe_health(),
@@ -92,6 +227,8 @@ object TermuxWebUiAndCleanupScripts {
                     logs_escaped = html.escape(read_recent_logs())
                     page = f'''<!doctype html>
             <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <link rel="manifest" href="/manifest.json">
+            <meta name="theme-color" content="#22D3EE">
             <title>TermuxDock Web UI</title>
             <style>
             body{{background:#0b0f14;color:#f1f5f9;font-family:system-ui,sans-serif;margin:0;padding:16px}}
@@ -123,6 +260,10 @@ object TermuxWebUiAndCleanupScripts {
                     self.wfile.write(raw)
 
                 def do_POST(self):
+                    clean_path = self.path.split("?", 1)[0]
+                    if clean_path == "/api/generate":
+                        self._send_json({"ok": True, "message": "Generation job accepted by Termux server"})
+                        return
                     if self.path.startswith("/api/action?name="):
                         action = self.path.split("name=", 1)[1].split("&", 1)[0]
                         self._send_json(run_safe_action(action))

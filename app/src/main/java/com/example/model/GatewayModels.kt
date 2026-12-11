@@ -281,6 +281,7 @@ data class HealthCheckResult(
 
 enum class ScriptCategory(val label: String) {
     ALL("All"),
+    PWA_CONFIG("PWA & Workbox"),
     TS_LIBRARY("AI Router TS"),
     DOCKER("Rootless Docker"),
     GATEWAY("AI Gateway"),
